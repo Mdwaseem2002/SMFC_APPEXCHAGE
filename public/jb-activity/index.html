@@ -216,7 +216,7 @@
     <div class="header-icon">💬</div>
     <div>
       <h1>Send WhatsApp Message</h1>
-      <p>Pentacloud BSP &middot; Journey Builder Activity</p>
+      <p id="hostSubtitle">Pentacloud BSP &middot; Journey Builder Activity</p>
     </div>
   </div>
 
@@ -259,7 +259,9 @@
   <script>
     'use strict';
 
-    var connection = new Postmonger.Session();
+    var connection = (typeof Postmonger !== 'undefined')
+      ? new Postmonger.Session()
+      : { on: function() {}, trigger: function() {} };
     var activityPayload = {};
     var templateSelect = document.getElementById('templateName');
     var phoneField = document.getElementById('phoneField');
@@ -471,12 +473,23 @@
       }
     });
 
-    // Initialize
-    connection.trigger('ready');
-    connection.trigger('requestTokens');
-    connection.trigger('requestInteraction');
-    connection.trigger('requestSchema');
+    var hostSubtitle = document.getElementById('hostSubtitle');
+    if (hostSubtitle) {
+      hostSubtitle.textContent = 'Pentacloud BSP · ' + window.location.host;
+    }
+
+    // Fetch templates immediately regardless of Postmonger state
     fetchTemplates();
+
+    // Initialize Postmonger
+    try {
+      connection.trigger('ready');
+      connection.trigger('requestTokens');
+      connection.trigger('requestInteraction');
+      connection.trigger('requestSchema');
+    } catch (e) {
+      console.error('[WA Activity] Postmonger init error:', e);
+    }
   </script>
 </body>
 </html>
