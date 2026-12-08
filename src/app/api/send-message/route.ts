@@ -19,8 +19,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Format the phone number to remove '+' if present, as WhatsApp API expects it without '+'
-    const formattedPhone = to.replace('+', '');
+    // Format the phone number to digits only, as WhatsApp API expects E.164 digits without '+'
+    const formattedPhone = String(to).replace(/[^0-9]/g, '');
 
     // Construct Meta payload
     const payload: any = {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
     // Send message to WhatsApp Business API
     const response = await fetch(
-      `https://graph.facebook.com/v22.0/${phoneNumberId}/messages`,
+      `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`,
       {
         method: 'POST',
         headers: {

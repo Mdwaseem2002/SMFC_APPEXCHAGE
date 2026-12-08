@@ -36,6 +36,7 @@ export interface Contact {
     contactPhoneNumber?: string;
     conversationId?: string;
     originalId?: string;
+    errorMessage?: string;
   }
 
   // WhatsApp configuration settings

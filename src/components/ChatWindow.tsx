@@ -538,7 +538,10 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
                         {/* Status label for last sent message  */}
                         {isSent && isLastInGroup && message.status && message.status !== MessageStatus.PENDING && (
                           <div className="flex justify-end mt-0.5 pr-1">
-                            <span className="text-[10px] text-gray-400 font-medium">{getStatusLabel(message.status)}</span>
+                            <span className={`text-[10px] font-medium ${message.status === MessageStatus.FAILED ? 'text-red-500' : 'text-gray-400'}`}>
+                              {getStatusLabel(message.status)}
+                              {message.status === MessageStatus.FAILED && message.errorMessage ? ` · ${message.errorMessage}` : ''}
+                            </span>
                           </div>
                         )}
 

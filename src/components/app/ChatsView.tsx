@@ -304,7 +304,8 @@ export default function ChatsView() {
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || 'Failed to send message');
+        const metaMsg = errData?.details?.error?.message || errData?.error || 'Failed to send message';
+        throw new Error(metaMsg);
       }
 
       const responseData = await response.json();
@@ -314,11 +315,15 @@ export default function ChatsView() {
         ...prev,
         [key]: (prev[key] || []).map(msg => msg.id === newMessage.id ? { ...msg, id: trueWamid, status: MessageStatus.SENT } : msg)
       }));
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error sending message:', error);
       setMessages(prev => ({
         ...prev,
-        [key]: (prev[key] || []).map(msg => msg.id === newMessage.id ? { ...msg, status: MessageStatus.FAILED } : msg)
+        [key]: (prev[key] || []).map(msg =>
+          msg.id === newMessage.id
+            ? { ...msg, status: MessageStatus.FAILED, errorMessage: error?.message || 'Failed to send' }
+            : msg
+        )
       }));
     }
   };
