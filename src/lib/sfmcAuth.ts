@@ -52,7 +52,8 @@ export async function getSfmcAccessToken(): Promise<{ access_token: string; toke
 
   console.log('[SFMC Auth] Requesting new access token...');
 
-  const response = await fetch(`${authBaseUri}/v2/token`, {
+  const cleanAuthBase = authBaseUri.replace(/\/$/, '');
+  const response = await fetch(`${cleanAuthBase}/v2/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
