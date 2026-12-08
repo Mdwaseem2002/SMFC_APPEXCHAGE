@@ -344,34 +344,40 @@
     // Fetch templates from the API
     function fetchTemplates() {
       fetch('/api/templates')
-        .then(function(res) { return res.json(); })
+        .then(function(res) {
+          return res.json().then(function(data) {
+            if (!res.ok || !data.success || !Array.isArray(data.templates)) {
+              throw new Error((data && data.error) || ('HTTP ' + res.status));
+            }
+            return data;
+          });
+        })
         .then(function(data) {
-          if (data.success && Array.isArray(data.templates)) {
-            data.templates.forEach(function(t) {
-              var opt = document.createElement('option');
-              opt.value = t.name;
-              opt.textContent = t.name + ' (' + t.language + ' · ' + t.category + ')';
-              templateSelect.appendChild(opt);
-            });
+          data.templates.forEach(function(t) {
+            var opt = document.createElement('option');
+            opt.value = t.name;
+            opt.textContent = t.name + ' (' + t.language + ' · ' + t.category + ')';
+            templateSelect.appendChild(opt);
+          });
 
-            // Re-select saved value if any
-            if (activityPayload.arguments && activityPayload.arguments.execute) {
-              var args = activityPayload.arguments.execute.inArguments;
-              for (var i = 0; i < args.length; i++) {
-                if (args[i].templateName) {
-                  templateSelect.value = args[i].templateName;
-                  break;
-                }
+          // Re-select saved value if any
+          if (activityPayload.arguments && activityPayload.arguments.execute) {
+            var args = activityPayload.arguments.execute.inArguments;
+            for (var i = 0; i < args.length; i++) {
+              if (args[i].templateName) {
+                templateSelect.value = args[i].templateName;
+                break;
               }
             }
           }
         })
         .catch(function(err) {
-          console.error('Failed to fetch templates:', err);
+          console.error('Failed to fetch templates from ' + window.location.origin + ':', err);
           var opt = document.createElement('option');
           opt.value = '';
           opt.textContent = '⚠ Failed to load templates';
           templateSelect.appendChild(opt);
+          showStatus('Failed to load templates from ' + window.location.host + ': ' + err.message, 'error');
         });
     }
 
