@@ -1,50 +1,56 @@
 import { NextResponse } from 'next/server';
-import { getSfmcAccessToken } from '@/lib/sfmcAuth';
+import { fetchAudienceContacts, upsertAudienceContact } from '@/lib/sfmcDE';
+
+function parseContactInput(body: Record<string, any>) {
+  const contactKey = String(
+    body.contactKey || body.ContactKey || body.Id || body.id || body.name || body.Name || ''
+  ).trim();
+  const phoneNumber = String(
+    body.phoneNumber || body.MobilePhone || body.Phone || body.phone || ''
+  ).trim();
+  return { contactKey, phoneNumber };
+}
+
+export async function GET() {
+  try {
+    const contacts = await fetchAudienceContacts();
+    return NextResponse.json({ success: true, contacts, count: contacts.length });
+  } catch (err: any) {
+    console.error('Error in GET /api/sfmc/contacts:', err);
+    return NextResponse.json(
+      { success: false, error: err.message || 'Failed to fetch contacts from SFMC', contacts: [] },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleUpsert(request: Request) {
+  try {
+    const body = await request.json();
+    const { contactKey, phoneNumber } = parseContactInput(body);
+
+    if (!contactKey || !phoneNumber) {
+      return NextResponse.json(
+        { error: 'ContactKey/Name and MobilePhone/Phone are required' },
+        { status: 400 }
+      );
+    }
+
+    await upsertAudienceContact({ contactKey, phoneNumber });
+    return NextResponse.json({ success: true, contactKey, phoneNumber });
+  } catch (err: any) {
+    console.error('Error in /api/sfmc/contacts:', err);
+    return NextResponse.json(
+      { success: false, error: err.message || 'SFMC write failed' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function POST(request: Request) {
-  try {
-    const { name, phoneNumber } = await request.json();
+  return handleUpsert(request);
+}
 
-    if (!name || !phoneNumber) {
-      return NextResponse.json({ error: 'Name and Phone are required' }, { status: 400 });
-    }
-
-    const sfmcRestBaseUri = process.env.SFMC_REST_BASE_URI;
-    if (!sfmcRestBaseUri) {
-      return NextResponse.json({ error: 'SFMC API not configured' }, { status: 500 });
-    }
-
-    const { access_token } = await getSfmcAccessToken();
-    const baseUri = sfmcRestBaseUri.replace(/\/$/, '');
-    
-    // Write directly to the WhatsApp_Test_Audience Data Extension
-    const url = `${baseUri}/hub/v1/dataevents/key:WhatsApp_Test_Audience/rowset`;
-
-    const payload = [
-      {
-        keys: { ContactKey: name },
-        values: { MobilePhone: phoneNumber },
-      },
-    ];
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${access_token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`[SFMC Contacts] Upsert failed (${response.status}):`, errorText);
-      return NextResponse.json({ error: 'SFMC write failed', details: errorText }, { status: response.status });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    console.error('Error in /api/sfmc/contacts:', err);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-  }
+export async function PUT(request: Request) {
+  return handleUpsert(request);
 }

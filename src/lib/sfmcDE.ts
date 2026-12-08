@@ -167,6 +167,101 @@ export async function updateSentMessageStatus(row: StatusUpdateRow): Promise<voi
   await upsertDeRow('WhatsApp_Sent_Messages', keys, values);
 }
 
+export interface AudienceContact {
+  id: string;
+  contactKey: string;
+  name: string;
+  phoneNumber: string;
+  email: string;
+  company: string;
+  workspaceId: string;
+  tags: string[];
+}
+
+function getCaseInsensitiveField(row: any, candidates: string[]): string {
+  const searchObj = (obj: any, targetLower: string): string | null => {
+    if (!obj || typeof obj !== 'object') return null;
+    const key = Object.keys(obj).find((k) => k.toLowerCase() === targetLower);
+    return key != null && obj[key] != null ? String(obj[key]) : null;
+  };
+
+  for (const name of candidates) {
+    const lower = name.toLowerCase();
+    const val = searchObj(row?.keys, lower) ?? searchObj(row?.values, lower) ?? searchObj(row, lower);
+    if (val !== null && val !== '') return val;
+  }
+  return '';
+}
+
+/**
+ * Fetch all contacts from the WhatsApp_Test_Audience Data Extension in SFMC.
+ */
+export async function fetchAudienceContacts(): Promise<AudienceContact[]> {
+  const sfmcRestBaseUri = process.env.SFMC_REST_BASE_URI;
+  if (!sfmcRestBaseUri) {
+    throw new Error('SFMC_REST_BASE_URI not configured');
+  }
+
+  const { access_token } = await getSfmcAccessToken();
+  const baseUri = sfmcRestBaseUri.replace(/\/$/, '');
+  const url = `${baseUri}/data/v1/customobjectdata/key/WhatsApp_Test_Audience/rowset?$pageSize=2500`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${access_token}`,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`SFMC DE fetch failed (${response.status}): ${errorText}`);
+  }
+
+  const data = await response.json();
+  const items: any[] = Array.isArray(data.items) ? data.items : [];
+
+  return items.map((row: any, i: number) => {
+    const contactKey = getCaseInsensitiveField(row, ['ContactKey', 'SubscriberKey', 'Id', 'Key']) || `Contact_${i}`;
+    const firstName = getCaseInsensitiveField(row, ['FirstName']);
+    const lastName = getCaseInsensitiveField(row, ['LastName']);
+    const combinedName = [firstName, lastName].filter(Boolean).join(' ').trim();
+    const name = getCaseInsensitiveField(row, ['Name', 'FullName', 'ContactName']) || combinedName || contactKey;
+    const phoneNumber = getCaseInsensitiveField(row, ['MobilePhone', 'Phone', 'PhoneNumber', 'WhatsAppPhone']);
+    const email = getCaseInsensitiveField(row, ['Email', 'EmailAddress']);
+    const company = getCaseInsensitiveField(row, ['Company', 'AccountName']);
+
+    return {
+      id: contactKey,
+      contactKey,
+      name,
+      phoneNumber,
+      email,
+      company,
+      workspaceId: 'default-ws',
+      tags: [],
+    };
+  });
+}
+
+/**
+ * Insert or update a contact in the WhatsApp_Test_Audience Data Extension in SFMC.
+ */
+export async function upsertAudienceContact(contact: {
+  contactKey: string;
+  phoneNumber: string;
+}): Promise<void> {
+  if (!contact.contactKey || !contact.phoneNumber) {
+    throw new Error('contactKey and phoneNumber are required to upsert WhatsApp_Test_Audience');
+  }
+  await upsertDeRow(
+    'WhatsApp_Test_Audience',
+    { ContactKey: contact.contactKey },
+    { MobilePhone: contact.phoneNumber }
+  );
+}
+
 /**
  * Log an opt-out (or opt-in) action based on a keyword reply (e.g., "STOP")
  * DE: WhatsApp_OptOuts

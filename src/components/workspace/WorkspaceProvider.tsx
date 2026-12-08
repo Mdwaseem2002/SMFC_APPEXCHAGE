@@ -176,7 +176,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   // Contacts
   const addContact = useCallback(async (contact: Omit<WorkspaceContact, 'id' | 'createdAt'>): Promise<WorkspaceContact> => {
-    const res = await fetch('/api/user/contacts', { method: 'POST', body: JSON.stringify(contact) });
+    const res = await fetch('/api/user/contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(contact),
+    });
     const json = await res.json();
     if (!res.ok || !json.success) throw new Error(json.error || 'Failed to add contact');
     setState(prev => ({ ...prev, contacts: [json.data, ...prev.contacts] }));

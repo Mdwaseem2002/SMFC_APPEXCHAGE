@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectMongoDB from '@/lib/mongodb';
+import { fetchAudienceContacts } from '@/lib/sfmcDE';
 import UserProfile from '@/models/UserProfile';
 import User from '@/models/User';
 import Workspace from '@/models/Workspace';
@@ -9,20 +10,31 @@ import FastReply from '@/models/FastReply';
 // Default SFMC user ID — used when auth is bypassed
 const SFMC_USER_ID = 'sfmc-default-user';
 
+function normalizePhone(phone: string | undefined | null): string {
+  return String(phone || '').replace(/[^0-9]/g, '');
+}
+
 export async function GET(request: NextRequest) {
   try {
-    // Auth bypassed — SFMC integration handles identity
     const userId = SFMC_USER_ID;
 
     let profileData = null;
-    let workspaces = [];
-    let contacts = [];
-    let fastReplies = [];
+    let workspaces: any[] = [];
+    let mongoContacts: any[] = [];
+    let sfmcContacts: any[] = [];
+    let fastReplies: any[] = [];
+    let sfmcError: string | null = null;
 
-    try {
+    // 1. Always fetch contacts from SFMC WhatsApp_Test_Audience Data Extension
+    const sfmcPromise = fetchAudienceContacts().catch((err: any) => {
+      sfmcError = err?.message || 'SFMC sync failed';
+      console.error('[User Sync] SFMC WhatsApp_Test_Audience fetch failed:', sfmcError);
+      return [];
+    });
+
+    // 2. Fetch MongoDB data if available
+    const mongoPromise = (async () => {
       await connectMongoDB();
-
-      // Fetch all user data in parallel
       const [profile, user, ws, c, fr] = await Promise.all([
         UserProfile.findOne({ userId }).lean(),
         User.findById(userId).lean().catch(() => null),
@@ -31,10 +43,11 @@ export async function GET(request: NextRequest) {
         FastReply.find({ userId }).sort({ shortcut: 1 }).lean(),
       ]);
 
-      const formatDocs = (docs: any[]) => docs.map(doc => ({ ...doc, id: doc._id.toString(), _id: undefined, __v: undefined }));
-      
+      const formatDocs = (docs: any[]) =>
+        docs.map((doc) => ({ ...doc, id: doc._id.toString(), _id: undefined, __v: undefined }));
+
       workspaces = formatDocs(ws);
-      contacts = formatDocs(c);
+      mongoContacts = formatDocs(c);
       fastReplies = formatDocs(fr);
 
       if (profile) {
@@ -44,64 +57,36 @@ export async function GET(request: NextRequest) {
           if (!profileData.name) profileData.name = (user as any).name || '';
         }
       }
-    } catch (dbError) {
-      console.warn('[User Sync] MongoDB disabled or failed. Falling back to SFMC Data Extensions.', dbError);
-      
-      // Fallback: Fetch contacts directly from SFMC WhatsApp_Test_Audience Data Extension
-      try {
-        const { getSfmcAccessToken } = await import('@/lib/sfmcAuth');
-        const { access_token } = await getSfmcAccessToken();
-        const sfmcRestBaseUri = process.env.SFMC_REST_BASE_URI || '';
-        const baseUri = sfmcRestBaseUri.replace(/\/$/, '');
-        
-        const url = `${baseUri}/data/v1/customobjectdata/key/WhatsApp_Test_Audience/rowset?$pageSize=2500`;
-        const sfmcRes = await fetch(url, { headers: { 'Authorization': `Bearer ${access_token}` } });
-        
-        if (sfmcRes.ok) {
-          const sfmcData = await sfmcRes.json();
-          if (sfmcData.items) {
-            console.log('[DEBUG] First SFMC row:', JSON.stringify(sfmcData.items[0]));
-            contacts = sfmcData.items.map((row: any, i: number) => {
-              // Helper to do case-insensitive search across flat row, keys, and values
-              const getValue = (keyName: string) => {
-                const lowerKey = keyName.toLowerCase();
-                const searchObj = (obj: any) => {
-                  if (!obj) return null;
-                  const key = Object.keys(obj).find(k => k.toLowerCase() === lowerKey);
-                  return key ? obj[key] : null;
-                };
-                return searchObj(row.keys) || searchObj(row.values) || searchObj(row) || '';
-              };
+    })().catch((dbError) => {
+      console.warn('[User Sync] MongoDB unavailable, using SFMC-only mode:', dbError?.message || dbError);
+    });
 
-              const name = getValue('ContactKey') || `Contact ${i}`;
-              const phone = getValue('MobilePhone') || '';
-              return {
-                id: name + '_' + i,
-                name: name,
-                phoneNumber: phone,
-                workspaceId: 'default-ws',
-                tags: [],
-                company: '',
-                email: ''
-              };
-            });
-          }
-        }
-      } catch (sfmcError) {
-        console.error('[User Sync] SFMC fallback failed:', sfmcError);
-      }
+    const [fetchedSfmc] = await Promise.all([sfmcPromise, mongoPromise]);
+    sfmcContacts = fetchedSfmc;
+
+    // 3. Merge SFMC contacts (source of truth for DE) with MongoDB contacts (deduped by key/phone)
+    const defaultWorkspaceId = workspaces[0]?.id || 'default-ws';
+    const mergedContacts = [...sfmcContacts.map((c) => ({ ...c, workspaceId: defaultWorkspaceId }))];
+    const seenKeys = new Set(mergedContacts.map((c) => c.contactKey.toLowerCase()));
+    const seenPhones = new Set(mergedContacts.map((c) => normalizePhone(c.phoneNumber)).filter(Boolean));
+
+    for (const mc of mongoContacts) {
+      const key = String(mc.contactKey || mc.name || '').toLowerCase();
+      const phone = normalizePhone(mc.phoneNumber);
+      if ((key && seenKeys.has(key)) || (phone && seenPhones.has(phone))) continue;
+      mergedContacts.push(mc);
     }
 
     return NextResponse.json({
       success: true,
+      ...(sfmcError ? { sfmcError } : {}),
       data: {
         profile: profileData,
         workspaces,
-        contacts,
+        contacts: mergedContacts,
         fastReplies,
-      }
+      },
     });
-
   } catch (error: any) {
     console.error('[User Sync] Error:', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });

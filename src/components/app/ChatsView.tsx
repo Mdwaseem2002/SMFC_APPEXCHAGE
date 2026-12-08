@@ -219,9 +219,23 @@ export default function ChatsView() {
     }
   };
 
-  const handleEditContact = (updatedContact: Contact) => {
+  const handleEditContact = async (updatedContact: Contact) => {
     setAllBackendContacts(prev => prev.map(c => c.id === updatedContact.id ? updatedContact : c));
     if (selectedContact?.id === updatedContact.id) setSelectedContact(updatedContact);
+
+    try {
+      await fetch('/api/sfmc/contacts', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contactKey: updatedContact.id || updatedContact.name,
+          name: updatedContact.name,
+          phoneNumber: updatedContact.phoneNumber,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to update contact in SFMC DE:', err);
+    }
   };
 
   const handleDeleteContact = (contactId: string) => {
