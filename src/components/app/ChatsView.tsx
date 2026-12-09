@@ -511,13 +511,12 @@ export default function ChatsView() {
               transition={{ duration: 0.5 }}
               className="text-center"
             >
-              <div className="w-24 h-24 rounded-3xl flex items-center justify-center mb-6 mx-auto"
-                style={{
-                  background: `linear-gradient(135deg, ${accentColor}12, ${accentColor}06)`,
-                  border: `1px solid ${accentColor}18`,
-                  boxShadow: `0 8px 32px ${accentColor}10`,
-                }}>
-                <MessageSquare size={36} style={{ color: accentColor, opacity: 0.7 }} />
+              <div className="mb-5 flex justify-center">
+                <img
+                  src="/whatzupp-logo.png"
+                  alt="WhatZupp"
+                  className="w-40 h-auto object-contain drop-shadow-sm"
+                />
               </div>
               <p className="text-xl font-bold" style={{ color: '#0f172a', fontFamily: "'Syne', 'Inter', sans-serif" }}>
                 WhatZupp for Business

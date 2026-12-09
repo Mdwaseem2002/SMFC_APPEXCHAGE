@@ -75,10 +75,12 @@ export default function AppShell() {
         
         {/* Left: Logo */}
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#25D366] to-[#128C7E] flex items-center justify-center shadow-sm shadow-green-600/15">
-             <MessageSquare size={16} strokeWidth={2.5} className="text-white" />
-          </div>
-          <span className="font-[Syne] font-bold text-lg tracking-tight text-gray-900">
+          <img
+            src="/whatzupp-mark.png"
+            alt="WhatZupp"
+            className="h-8 w-auto object-contain"
+          />
+          <span className="font-[Syne] font-bold text-lg tracking-tight text-[#141B4D]">
             WhatZupp
           </span>
         </div>

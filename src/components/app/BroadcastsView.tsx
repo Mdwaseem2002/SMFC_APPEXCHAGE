@@ -522,7 +522,9 @@ export default function BroadcastsView() {
           {/* Phone Frame */}
           <div className="bg-gray-900 rounded-[1.5rem] p-2.5 shadow-lg">
             <div className="bg-[#128C7E] rounded-t-[1.2rem] px-4 py-3 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white font-bold text-xs">W</div>
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center p-1 overflow-hidden">
+                <img src="/whatzupp-mark.png" alt="WhatZupp" className="w-full h-full object-contain" />
+              </div>
               <div>
                 <p className="text-white font-semibold text-[13px]">WhatZupp Business</p>
                 <p className="text-white/60 text-[10px]">Official Business Account</p>

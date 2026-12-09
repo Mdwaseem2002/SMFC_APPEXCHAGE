@@ -165,7 +165,7 @@ export function useGlobalNotifications(
 
             new Notification(`💬 ${contactName}`, {
               body: preview,
-              icon: '/favicon.ico',
+              icon: '/icon.png',
               tag: `whatzapp-${normalizedPhone}`,
               silent: true, // We play our own sound
             });

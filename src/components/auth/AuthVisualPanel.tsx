@@ -166,9 +166,9 @@ export default function AuthVisualPanel() {
           transition={{ duration: 0.6, delay: 1.0 }}
           className="mt-10 text-center"
         >
-          <div className="flex items-center gap-2 justify-center mb-3">
-            <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center">
-              <MessageSquare size={16} className="text-white" />
+          <div className="flex items-center gap-2.5 justify-center mb-3">
+            <div className="h-9 px-2 rounded-xl bg-white/95 flex items-center justify-center shadow-sm">
+              <img src="/whatzupp-mark.png" alt="WhatZupp" className="h-6 w-auto object-contain" />
             </div>
             <span className="font-[Syne] font-bold text-lg text-white">WhatZupp</span>
           </div>

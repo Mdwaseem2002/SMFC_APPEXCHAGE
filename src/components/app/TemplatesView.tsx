@@ -252,8 +252,8 @@ export default function TemplatesView() {
             <div className="bg-gray-900 rounded-[2rem] p-3 shadow-2xl shadow-black/20">
               {/* Phone Header */}
               <div className="bg-[#128C7E] rounded-t-[1.5rem] px-5 py-4 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white font-bold text-sm">
-                  W
+                <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center p-1.5 overflow-hidden">
+                  <img src="/whatzupp-mark.png" alt="WhatZupp" className="w-full h-full object-contain" />
                 </div>
                 <div>
                   <p className="text-white font-semibold text-[14px]">WhatZupp Business</p>
